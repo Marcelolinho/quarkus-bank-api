@@ -6,11 +6,14 @@ import org.eclipse.microprofile.rest.client.inject.RestClient;
 import jakarta.transaction.Transactional;
 import org.acme.domain.bo.StaticPixQRCodeBO;
 import org.acme.domain.dto.request.PixKeyRequestDTO;
+import org.acme.domain.dto.request.PixPaymentRequestDTO;
 import org.acme.domain.dto.request.StaticPixQRCodeRequestDTO;
 import org.acme.domain.dto.response.PixKeyResponseDTO;
+import org.acme.domain.dto.response.PixPaymentResponseDTO;
 import org.acme.domain.dto.response.StaticPixQRCodeResponseDTO;
 import org.acme.domain.mapper.PixKeyMapper;
 import org.acme.domain.mapper.StaticPixQRCodeMapper;
+import org.acme.domain.usecases.CreatePixPayment;
 import org.acme.domain.usecases.CreateStaticQRCode;
 import org.acme.presentation.client.celcoin.CelcoinClient;
 import org.acme.presentation.client.celcoin.dto.response.CelcoinPixKeyResponseDTO;
@@ -41,5 +44,10 @@ public class PixService {
                 .checkPixKey(account, dto);
 
         return PixKeyMapper.celcoinToResponseDTO(response);
+    }
+
+    @Transactional
+    public PixPaymentResponseDTO pay(PixPaymentRequestDTO dto) {
+        return new CreatePixPayment(celcoinClient, celcoinAuthentication).pay(dto);
     }
 }

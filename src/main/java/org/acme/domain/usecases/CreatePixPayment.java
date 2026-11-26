@@ -1,94 +1,64 @@
 package org.acme.domain.usecases;
 
-import org.acme.domain.bo.StaticPixQRCodeMerchantBO;
+import org.acme.domain.dto.request.PixKeyRequestDTO;
+import org.acme.domain.dto.request.PixPaymentRequestDTO;
+import org.acme.domain.dto.response.PixPaymentResponseDTO;
+import org.acme.domain.exception.ApiException;
+import org.acme.domain.mapper.PixPaymentMapper;
+import org.acme.infra.panache.models.PanachePixPayment;
+import org.acme.presentation.client.celcoin.CelcoinClient;
+import org.acme.presentation.client.celcoin.dto.response.CelcoinPixKeyResponseDTO;
+import org.acme.presentation.client.celcoin.dto.response.CelcoinPixPaymentResponseDTO;
+import org.acme.presentation.client.celcoin.services.CelcoinAuthenticationService;
+import org.acme.presentation.client.celcoin.services.CelcoinCheckPixKeyService;
+import org.acme.presentation.client.celcoin.services.CelcoinPixPaymentService;
 
-import java.math.BigDecimal;
-import java.util.ArrayList;
 import java.util.UUID;
 
 public class CreatePixPayment {
 
-    private UUID uuid;
-    private String key;
-    private BigDecimal amount;
-    private StaticPixQRCodeMerchantBO merchant;
-    private ArrayList<String> tags;
-    private String additionalInformation;
-    private boolean withdrawal;
-    private String withdrawalServiceProvider;
+    CelcoinClient celcoinClient;
 
-    public CreatePixPayment(String key, BigDecimal amount, StaticPixQRCodeMerchantBO merchant, ArrayList<String> tags, String additionalInformation, boolean withdrawal, String withdrawalServiceProvider) {
-        this.uuid = UUID.randomUUID();
-        this.key = key;
-        this.amount = amount;
-        this.merchant = merchant;
-        this.tags = tags;
-        this.additionalInformation = additionalInformation;
-        this.withdrawal = withdrawal;
-        this.withdrawalServiceProvider = withdrawalServiceProvider;
+    CelcoinAuthenticationService authService;
+
+    public CreatePixPayment(CelcoinClient celcoinClient, CelcoinAuthenticationService authService) {
+        this.celcoinClient = celcoinClient;
+        this.authService = authService;
     }
 
-    public UUID getUuid() {
-        return uuid;
+    public PixPaymentResponseDTO pay(PixPaymentRequestDTO dto) {
+        validate(dto);
+
+        CelcoinPixKeyResponseDTO pixKey = new CelcoinCheckPixKeyService(authService, celcoinClient)
+                .checkPixKey(dto.debitParty().account(), toPixKeyRequest(dto.key()));
+
+        UUID id = UUID.randomUUID();
+        CelcoinPixPaymentResponseDTO response = new CelcoinPixPaymentService(authService, celcoinClient)
+                .pay(PixPaymentMapper.toCelcoinRequestDTO(dto, pixKey, id.toString()));
+
+        PanachePixPayment entity = PixPaymentMapper.toEntity(id, dto, response);
+        entity.persist();
+        return PixPaymentMapper.toResponseDTO(entity);
     }
 
-    public void setUuid(UUID uuid) {
-        this.uuid = uuid;
+    private static PixKeyRequestDTO toPixKeyRequest(String key) {
+        PixKeyRequestDTO request = new PixKeyRequestDTO();
+        request.setKey(key);
+        return request;
     }
 
-    public String getKey() {
-        return key;
-    }
-
-    public void setKey(String key) {
-        this.key = key;
-    }
-
-    public BigDecimal getAmount() {
-        return amount;
-    }
-
-    public void setAmount(BigDecimal amount) {
-        this.amount = amount;
-    }
-
-    public StaticPixQRCodeMerchantBO getMerchant() {
-        return merchant;
-    }
-
-    public void setMerchant(StaticPixQRCodeMerchantBO merchant) {
-        this.merchant = merchant;
-    }
-
-    public ArrayList<String> getTags() {
-        return tags;
-    }
-
-    public void setTags(ArrayList<String> tags) {
-        this.tags = tags;
-    }
-
-    public String getAdditionalInformation() {
-        return additionalInformation;
-    }
-
-    public void setAdditionalInformation(String additionalInformation) {
-        this.additionalInformation = additionalInformation;
-    }
-
-    public boolean isWithdrawal() {
-        return withdrawal;
-    }
-
-    public void setWithdrawal(boolean withdrawal) {
-        this.withdrawal = withdrawal;
-    }
-
-    public String getWithdrawalServiceProvider() {
-        return withdrawalServiceProvider;
-    }
-
-    public void setWithdrawalServiceProvider(String withdrawalServiceProvider) {
-        this.withdrawalServiceProvider = withdrawalServiceProvider;
+    static void validate(PixPaymentRequestDTO dto) {
+        if (dto == null || dto.key() == null || dto.key().isBlank()) {
+            throw new ApiException(400, "key is required");
+        }
+        if (dto.amount() == null || dto.amount().signum() <= 0) {
+            throw new ApiException(400, "amount must be greater than zero");
+        }
+        if (dto.amount().stripTrailingZeros().scale() > 2) {
+            throw new ApiException(400, "amount must have at most 2 decimal places");
+        }
+        if (dto.debitParty() == null || dto.debitParty().account() == null || dto.debitParty().account().isBlank()) {
+            throw new ApiException(400, "debitParty.account is required");
+        }
     }
 }
