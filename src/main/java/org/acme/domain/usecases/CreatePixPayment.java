@@ -41,6 +41,17 @@ public class CreatePixPayment {
         return PixPaymentMapper.toResponseDTO(entity);
     }
 
+    public PixPaymentResponseDTO simulate(PixPaymentRequestDTO dto) {
+        validate(dto);
+
+        UUID id = UUID.randomUUID();
+        CelcoinPixPaymentResponseDTO simulated = new CelcoinPixPaymentResponseDTO(null, "SIMULATED", null, null, null);
+
+        PanachePixPayment entity = PixPaymentMapper.toEntity(id, dto, simulated);
+        entity.persist();
+        return PixPaymentMapper.toResponseDTO(entity);
+    }
+
     private static PixKeyRequestDTO toPixKeyRequest(String key) {
         PixKeyRequestDTO request = new PixKeyRequestDTO();
         request.setKey(key);

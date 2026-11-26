@@ -39,4 +39,12 @@ public class PixController {
     public PixPaymentResponseDTO pay(PixPaymentRequestDTO dto) {
         return pixService.pay(dto);
     }
+
+    @POST
+    @Path("/pay/simulate")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    public PixPaymentResponseDTO simulatePayment(PixPaymentRequestDTO dto) {
+        return pixService.simulatePayment(dto);
+    }
 }
