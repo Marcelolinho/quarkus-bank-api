@@ -43,7 +43,7 @@ public class CelcoinAuthenticationService {
         try {
             return celcoinClient.authenticate(requestBody);
         } catch(Exception e) {
-            throw new ApiException(502, "Couldn't authenticate to Celcoin.");
+            throw new ApiException(502, "Couldn't authenticate to Celcoin. Please open a ticket so we can fix this problem as fast as possible.");
         }
     }
 
