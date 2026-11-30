@@ -14,12 +14,19 @@ spec:
     spec:
       containers:
         - name: bank-api
-          image: bank-api:1.1
+          image: bank-api:1.2
           imagePullPolicy: Never
           ports:
             - containerPort: 8080
           envFrom:
-            - configMapRef:
-                name: bank-api-config
             - secretRef:
                 name: bank-api-secret
+          readinessProbe:
+            httpGet:
+              path: /q/health/ready
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
+            successThreshold: 1

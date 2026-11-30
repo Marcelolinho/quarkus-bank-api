@@ -1,5 +1,13 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: bank-data
+provisioner: k8s.io/minikube-hostpath
+reclaimPolicy: Retain
+volumeBindingMode: Immediate
+---
 apiVersion: apps/v1
-kind: Deployment
+kind: StatefulSet
 metadata:
   name: postgres
 spec:
@@ -17,13 +25,34 @@ spec:
           image: postgres:16
           env:
             - name: POSTGRES_DB
-              value: bank
+              valueFrom:
+                secretKeyRef:
+                  name: bank-api-secret
+                  key: POSTGRES_DB
             - name: POSTGRES_USER
-              value: bank
+              valueFrom:
+                secretKeyRef:
+                  name: bank-api-secret
+                  key: QUARKUS_DATASOURCE_USERNAME
             - name: POSTGRES_PASSWORD
-              value: bank123
+              valueFrom:
+                secretKeyRef:
+                  name: bank-api-secret
+                  key: QUARKUS_DATASOURCE_PASSWORD
           ports:
             - containerPort: 5432
+          volumeMounts:
+              - mountPath: /var/lib/postgresql/data
+                name: bank-data
+  volumeClaimTemplates:
+    - metadata:
+        name: bank-data
+      spec:
+        accessModes: [ "ReadWriteOnce" ]
+        storageClassName: "bank-data"
+        resources:
+          requests:
+            storage: 25Gi
 ---
 apiVersion: v1
 kind: Service
